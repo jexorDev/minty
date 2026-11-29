@@ -3,10 +3,7 @@
 
     <v-row>
       <v-col cols="12" md="4">
-        <v-card color="secondary-darken-1">
-          <v-card-title>
-            Expenses
-          </v-card-title>
+        <v-card color="secondary-darken-1" title="Expenses">
           <v-card-text>
             <div class="d-flex justify-space-between ">
               <span class="text-overline">Current Year</span>
@@ -26,10 +23,7 @@
         </v-card>
       </v-col>
       <v-col cols="12" md="4">
-        <v-card color="secondary-darken-1">
-          <v-card-title>
-            Income
-          </v-card-title>
+        <v-card color="secondary-darken-1" title="Income">
           <v-card-text>
             <div class="d-flex justify-space-between ">
               <span class="text-overline">Current Year</span>
@@ -114,46 +108,8 @@
         </v-row>
         <v-row>
           <v-col>
-            <v-card title="Fast approaching budgets">
-              <template v-slot:append>
-                <v-menu>
-                  <template v-slot:activator="{ props }">
-                    <v-icon icon="mdi-dots-vertical" v-bind="props">
-                    </v-icon>
-                  </template>
-                  <v-card color="secondary-darken-1">
-                    <v-card-text>
-                      <div class="text-overline">Budget Type</div>
-                      <v-radio-group v-model="budgetTypeFilter" density="compact">
-                        <v-radio label="All" :value="null"></v-radio>
-                        <v-radio label="Monthly" :value="BudgetTypeEnum.Monthly.value"></v-radio>
-                        <v-radio label="Yearly" :value="BudgetTypeEnum.Yearly.value"></v-radio>
-                      </v-radio-group>
-                    </v-card-text>
-                  </v-card>
-                </v-menu>
-              </template>
-              <v-list max-height="600">
-
-                <v-list-item v-for="budget in sortedBudgets" :key="budget.pk!">
-                  <template v-slot:prepend>
-                    <v-progress-circular v-if="budget.currentMonthBudget" :model-value="budget.budgetPercent"
-                      :color="budget.budgetPercent > 100 ? 'error' : 'primary'" size="50" width="6">
-                    </v-progress-circular>
-                  </template>
-                  <template v-slot:append>
-                    <div>
-
-                    </div>
-                  </template>
-                  <div class="text-overline">{{ budget.categoryName }}</div>
-                  <div class="text-caption">{{ formatNumber(budget.totalToDate, NumberFormats.Price) }} of {{
-                    formatNumber(budget.amount, NumberFormats.Price) }} used</div>
-
-                  <v-divider thickness="3" class="mt-1"></v-divider>
-                </v-list-item>
-              </v-list>
-            </v-card>
+            <budget-health-widget></budget-health-widget>
+           
           </v-col>
         </v-row>
       </v-col>
@@ -167,7 +123,7 @@ import StatisticsService from '@/data/services/StatisticsService';
 import { useSpendingDonutChart } from '@/composables/charts/SpendingDonutChartComposable';
 import { useSpendingAreaChart } from '@/composables/charts/SpendingAreaChartComposable';
 import { useSpendingTreemapChart } from '@/composables/charts/SpendingTreemapChartComposable';
-import { castToNumber, formatNumber, NumberFormats } from '@/utilities/NumberFormattingUtility';
+import { formatNumber, NumberFormats } from '@/utilities/NumberFormattingUtility';
 import { aggregateCategoryMonthTotals } from '@/utilities/CategoryMonthAggregator';
 import CategoryTypeEnum from '@/data/enumerations/CategoryType';
 import { getCurrentYear } from '@/utilities/DateArithmeticUtility';
@@ -177,15 +133,11 @@ import router from '@/router';
 import type TransactionSearch from '@/data/interfaces/Transactions/TransactionSearch';
 import TransactionSearchService from '@/data/services/TransactionSearchService';
 import { createDate, DateFormats } from '@/utilities/DateFormattingUtility';
-import BudgetModel from '@/data/classes/BudgetModel';
-import BudgetService from '@/data/services/BudgetService';
-import BudgetTypeEnum from '@/data/enumerations/BudgetType';
 
 const selectedCurrentYear = ref(getCurrentYear());
 const categoryMonthTotals = ref<CategoryMonthTotal[]>([]);
 const selectedSpendingByCategoryChartType = ref(0);
 const uncategorizedTransactions = ref<TransactionSearch[]>([]);
-const budgets = ref<BudgetModel[]>([]);
 const budgetTypeFilter = ref<number | null>(null);
 
 const yearMonthMapFilter = computed<YearMonthAggregatorFilter>(() => {
@@ -219,15 +171,9 @@ onMounted(async () => {
     uncategorizedTransactions.value = await new TransactionSearchService().withUrlParameters({
       uncategorizedTransactionsOnly: true,
       includeIgnoredCategories: true
-    }).getMultiple(),
-    budgets.value = (await new BudgetService().getMultiple().then(data => data.map(x => new BudgetModel(x))))
+    }).getMultiple()
   ]);
-  budgets.value.forEach(async x => await x.setStatistics());
-  budgetTypeFilter.value = localStorage.getItem("budgetTypeFilter") === null ? null : castToNumber(localStorage.getItem("budgetTypeFilter")!);
 })
-
-const filteredBudgets = computed(() => budgets.value.filter(x => x.type === (budgetTypeFilter.value !== null ? budgetTypeFilter.value : x.type)));
-const sortedBudgets = computed(() => (filteredBudgets.value.length > 5 ? filteredBudgets.value.sort((a, b) => a.remaining - b.remaining).slice(0, 5) : filteredBudgets.value));
 
 const spendingByCategoryTableData = computed(() => {
   return aggregatedCategories.value.map(x => { return { name: x.name, total: formatNumber(x.total, NumberFormats.Price) } });
